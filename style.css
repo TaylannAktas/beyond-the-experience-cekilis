@@ -341,7 +341,7 @@ kbd { font-family: var(--f-mono); background: #0B1322; border: 1px solid #33415C
 .actions { display: flex; flex-direction: column; align-items: flex-start; }
 .qr-card {
   margin: 0;
-  width: clamp(130px, min(23vh, 14vw), 280px);
+  width: clamp(150px, min(31vh, 18vw), 400px);
   background: var(--card);
   color: var(--navy);
   border-radius: 1.6vh;
@@ -401,6 +401,7 @@ kbd { font-family: var(--f-mono); background: #0B1322; border: 1px solid #33415C
 /* 4:3 / 5:4 projektörler: buton ve QR sol sütuna sığsın, çarkın altına girmesin */
 @media (max-aspect-ratio: 16/10) and (min-aspect-ratio: 1/1) {
   .spin-btn { font-size: min(4.6vh, 3.4vw); padding: .45em .9em; }
+  .qr-card { width: clamp(140px, min(31vh, 16vw), 400px); }
   .lead { font-size: min(3vh, 2.4vw); }
 }
 .w-name.long { font-size: clamp(22px, min(5.6vh, 4.2vw), 80px); }
