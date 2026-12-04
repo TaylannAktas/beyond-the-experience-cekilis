@@ -25,11 +25,22 @@
     <div class="meta">
       <span class="chip chip-orange">4 Aralık Cuma</span>
       <span class="chip chip-outline"><b id="count">0</b>&nbsp;katılımcı</span>
+      <span class="chip chip-live" id="live" hidden><i></i><span id="liveText">CANLI</span></span>
     </div>
-    <button id="spinBtn" class="spin-btn" type="button">ÇEVİR</button>
-    <p class="hint" id="hint">Boşluk tuşu ile de çevirebilirsiniz</p>
-    <button id="editBtn" class="link-btn edit-link" type="button">Katılımcıları düzenle (P)</button>
+    <div class="action-row">
+      <div class="actions">
+        <button id="spinBtn" class="spin-btn" type="button">ÇEVİR</button>
+        <p class="hint" id="hint">Boşluk tuşu ile de çevirebilirsiniz</p>
+        <button id="editBtn" class="link-btn edit-link" type="button">Katılımcıları düzenle (P)</button>
+      </div>
+      <figure class="qr-card" id="qrCard" hidden>
+        <header><span>KATIL</span><i></i></header>
+        <div class="qr-body"><div class="qr" id="qr"></div></div>
+        <figcaption>Okut, formu doldur,<br>çarka düş</figcaption>
+      </figure>
+    </div>
   </section>
+  <div class="toast" id="toast" hidden></div>
 
   <section class="wheel-wrap">
     <div class="lanyard" aria-hidden="true">
@@ -112,13 +123,29 @@
 
   <p class="status" id="status" role="status"></p>
 
+  <details class="live-set" id="liveSet">
+    <summary>Canlı form ve QR ayarları</summary>
+    <label class="field">Form linki (ekrandaki QR bu adrese gider)
+      <input id="formUrlInput" type="text" placeholder="https://forms.gle/...">
+    </label>
+    <label class="field">Canlı senkron adresi (Apps Script · …/exec)
+      <input id="syncUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+    </label>
+    <div class="row">
+      <button id="liveSave" class="btn" type="button">Kaydet</button>
+      <button id="syncNowBtn" class="btn btn-ghost" type="button">Şimdi çek</button>
+      <label class="check"><input type="checkbox" id="qrToggle"> QR ekranda (Q)</label>
+    </div>
+    <p class="small muted" id="syncInfo"></p>
+  </details>
+
   <div class="list-head">
     <span><b id="count2">0</b> kişi</span>
     <button id="clearBtn" class="link-btn" type="button">Listeyi temizle</button>
   </div>
   <ol class="list" id="list"></ol>
 
-  <p class="small muted">Liste yalnızca bu tarayıcıda saklanır, internete gönderilmez. Kısayollar: <kbd>Boşluk</kbd> çevir · <kbd>F</kbd> tam ekran · <kbd>P</kbd> panel · <kbd>Esc</kbd> kapat</p>
+  <p class="small muted">Liste yalnızca bu tarayıcıda saklanır, internete gönderilmez. Kısayollar: <kbd>Boşluk</kbd> çevir · <kbd>F</kbd> tam ekran · <kbd>P</kbd> panel · <kbd>Q</kbd> QR · <kbd>Esc</kbd> kapat</p>
   <p class="small muted" id="lastWinner"></p>
 </aside>
 
@@ -131,6 +158,8 @@
   </symbol>
 </svg>
 
+<script src="config.js"></script>
+<script src="assets/vendor/qrcode.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

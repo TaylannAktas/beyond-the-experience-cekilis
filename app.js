@@ -23,8 +23,13 @@
   };
 
   /* ---------------- Durum ---------------- */
-  let state = { names: [], lastWinner: null, sound: true };
+  const CFG = Object.assign({ formUrl: "", syncUrl: "", syncEveryMs: 12000 }, window.BTE_CONFIG || {});
+  // excluded: elle çıkarılan ya da "salonda yok" denen kişiler; canlı senkron bunları geri eklemez
+  let state = { names: [], lastWinner: null, sound: true, excluded: [], formUrl: null, syncUrl: null, showQr: true };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (_) {}
+  if (!Array.isArray(state.excluded)) state.excluded = [];
+  const formUrl = () => (state.formUrl ?? CFG.formUrl ?? "").trim();
+  const syncUrl = () => (state.syncUrl ?? CFG.syncUrl ?? "").trim();
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
   let rotation = 0;              // radyan, saat yönünde artar
@@ -38,22 +43,34 @@
     w.split("-").map((p) => p ? p.charAt(0).toLocaleUpperCase("tr") + p.slice(1).toLocaleLowerCase("tr") : p).join("-")
   ).join(" ");
 
-  function addNames(list) {
+  function addNames(list, opts = {}) {
+    const res = { added: 0, dup: 0, empty: 0, skipped: 0, addedNames: [], blocked: false };
+    if (spinning) { res.blocked = true; return res; }   // dönerken liste değişirse kazanan kayar
     const seen = new Set(state.names.map(key));
-    let added = 0, dup = 0, empty = 0;
+    const excluded = new Set(state.excluded);
     for (const raw of list) {
       const n = titleCase(raw);
-      if (!n) { empty++; continue; }
+      if (!n) { res.empty++; continue; }
       const k = key(n);
-      if (seen.has(k)) { dup++; continue; }
-      seen.add(k); state.names.push(n); added++;
+      if (opts.fromSync && excluded.has(k)) { res.skipped++; continue; }
+      if (!opts.fromSync && excluded.has(k)) { excluded.delete(k); }   // elle geri eklendi
+      if (seen.has(k)) { res.dup++; continue; }
+      seen.add(k); state.names.push(n); res.added++; res.addedNames.push(n);
     }
-    save(); render();
-    return { added, dup, empty };
+    state.excluded = [...excluded];
+    if (res.added || !opts.fromSync) { save(); render(); }
+    return res;
+  }
+
+  function exclude(name) {
+    const k = key(name);
+    if (!state.excluded.includes(k)) state.excluded.push(k);
   }
 
   function removeName(i) {
-    state.names.splice(i, 1);
+    if (spinning) { setStatus("Çark dönerken liste değiştirilemez.", true); return; }
+    const [n] = state.names.splice(i, 1);
+    if (n) exclude(n);
     save(); render();
   }
 
@@ -468,6 +485,7 @@
     const name = els.winnerName.textContent;
     const i = state.names.findIndex((x) => key(x) === key(name));
     if (i >= 0) state.names.splice(i, 1);
+    exclude(name);
     state.lastWinner = null; save();
     closeWinner();
     if (state.names.length) setTimeout(spin, 350);
@@ -523,6 +541,101 @@
     void NS;
   }
 
+  /* ---------------- QR ---------------- */
+  const qrEls = { card: $("qrCard"), box: $("qr"), toggle: $("qrToggle") };
+  let qrFor = null;
+  function renderQR() {
+    const url = formUrl();
+    const show = !!url && state.showQr && typeof window.qrcode === "function";
+    qrEls.card.hidden = !show;
+    qrEls.toggle.checked = !!state.showQr;
+    if (!show || qrFor === url) return;
+    const qr = window.qrcode(0, "M");
+    qr.addData(url); qr.make();
+    const m = qr.getModuleCount();
+    let d = "";
+    for (let r = 0; r < m; r++) for (let c = 0; c < m; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    qrEls.box.innerHTML = `<svg viewBox="-2 -2 ${m + 4} ${m + 4}" shape-rendering="crispEdges" role="img" aria-label="Çekiliş formu QR kodu"><rect x="-2" y="-2" width="${m + 4}" height="${m + 4}" fill="#fff"/><path d="${d}" fill="#0E1726"/></svg>`;
+    qrFor = url;
+  }
+
+  /* ---------------- Canlı senkron (Apps Script) ---------------- */
+  const live = { el: $("live"), text: $("liveText"), info: $("syncInfo"), toast: $("toast") };
+  let sync = { ok: null, at: 0, total: 0, err: "" };
+  let syncBusy = false, syncTimer = 0, toastTimer = 0;
+
+  const hhmm = (t) => new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  function renderSync() {
+    const on = !!syncUrl();
+    live.el.hidden = !on;
+    if (!on) { live.info.textContent = "Canlı senkron kapalı. Adres girilirse form yanıtları otomatik eklenir."; return; }
+    live.el.classList.toggle("bad", sync.ok === false);
+    live.text.textContent = sync.ok === false ? "BAĞLANTI YOK" : "CANLI";
+    live.info.textContent = sync.ok === null ? "İlk senkron bekleniyor…"
+      : sync.ok ? `Son senkron ${hhmm(sync.at)} · formda ${sync.total} yanıt · ${state.excluded.length} kişi çıkarılmış (geri eklenmez)`
+      : `Son deneme ${hhmm(sync.at)} başarısız: ${sync.err}. Mevcut liste korunuyor.`;
+  }
+
+  function showToast(names) {
+    if (!names.length) return;
+    live.toast.textContent = names.length === 1 ? `+1 · ${names[0]} katıldı` : `+${names.length} yeni katılımcı`;
+    live.toast.hidden = false;
+    live.toast.classList.remove("show"); void live.toast.offsetWidth; live.toast.classList.add("show");
+    els.count.parentElement.classList.remove("bump"); void els.count.offsetWidth; els.count.parentElement.classList.add("bump");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { live.toast.hidden = true; }, 4500);
+  }
+
+  async function syncNow(manual = false) {
+    const url = syncUrl();
+    if (!url || syncBusy) return;
+    if (spinning) { if (manual) setStatus("Çark dönerken senkron yapılmaz.", true); return; }
+    syncBusy = true;
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+      const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+      clearTimeout(to);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const data = JSON.parse(await r.text());
+      if (data && data.error) throw new Error(data.error);
+      const list = Array.isArray(data) ? data : data && data.names;
+      if (!Array.isArray(list)) throw new Error("beklenmeyen yanıt");
+      if (spinning) return;                         // istek sürerken çark döndüyse bu turu atla
+      const res = addNames(list, { fromSync: true });
+      sync = { ok: true, at: Date.now(), total: list.length, err: "" };
+      if (!els.panel.hidden || !manual) showToast(res.addedNames);
+      if (manual) setStatus(res.added ? `${res.added} yeni kişi eklendi.` : "Yeni yanıt yok.");
+    } catch (e) {
+      sync = { ok: false, at: Date.now(), total: sync.total, err: e.name === "AbortError" ? "zaman aşımı" : (e.message || "hata") };
+      if (manual) setStatus("Senkron başarısız: " + sync.err, true);
+    } finally {
+      syncBusy = false;
+      renderSync();
+    }
+  }
+
+  function restartSync() {
+    clearInterval(syncTimer);
+    renderSync();
+    if (syncUrl()) { syncNow(); syncTimer = setInterval(() => syncNow(false), Math.max(5000, CFG.syncEveryMs || 12000)); }
+  }
+
+  $("formUrlInput").value = formUrl();
+  $("syncUrlInput").value = syncUrl();
+  $("liveSave").addEventListener("click", () => {
+    const f = clean($("formUrlInput").value), s = clean($("syncUrlInput").value);
+    if (s && !/^https:\/\/script\.google(usercontent)?\.com\//.test(s)) { setStatus("Senkron adresi https://script.google.com/macros/s/…/exec biçiminde olmalı.", true); return; }
+    if (f && !/^https?:\/\//.test(f)) { setStatus("Form linki http(s):// ile başlamalı.", true); return; }
+    state.formUrl = f === CFG.formUrl ? null : f;
+    state.syncUrl = s === CFG.syncUrl ? null : s;
+    save(); renderQR(); restartSync();
+    setStatus("Ayarlar kaydedildi.");
+  });
+  $("syncNowBtn").addEventListener("click", () => syncNow(true));
+  const toggleQr = () => { state.showQr = !state.showQr; save(); renderQR(); };
+  qrEls.toggle.addEventListener("change", () => { state.showQr = qrEls.toggle.checked; save(); renderQR(); });
+
   /* ---------------- Panel, tuşlar ---------------- */
   const openPanel = (open) => {
     els.panel.hidden = !open;
@@ -541,6 +654,7 @@
     const v = els.manualInput.value;
     if (!clean(v)) return;
     const r = addNames([v]);
+    if (r.blocked) { setStatus("Çark dönerken ekleme yapılamaz.", true); return; }
     setStatus(r.added ? `Eklendi: ${titleCase(v)}` : `Zaten listede: ${titleCase(v)}`, !r.added);
     els.manualInput.value = "";
     els.list.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -558,6 +672,7 @@
   els.csvCancel.addEventListener("click", () => { csv = null; els.csvMap.hidden = true; });
   els.csvAdd.addEventListener("click", () => {
     const r = addNames(csvNames());
+    if (r.blocked) { setStatus("Çark dönerken ekleme yapılamaz.", true); return; }
     setStatus(`${r.added} kişi eklendi` + (r.dup ? ` · ${r.dup} tekrar atlandı` : "") + (r.empty ? ` · ${r.empty} boş satır atlandı` : "") + ".");
     csv = null; els.csvMap.hidden = true;
   });
@@ -572,8 +687,10 @@
     }
     clearTimeout(clearTimer);
     els.clearBtn.classList.remove("armed"); els.clearBtn.textContent = "Listeyi temizle";
-    state.names = []; state.lastWinner = null; save(); render();
-    setStatus("Liste temizlendi.");
+    if (spinning) { setStatus("Çark dönerken liste değiştirilemez.", true); return; }
+    state.names = []; state.excluded = []; state.lastWinner = null; save(); render();
+    setStatus(syncUrl() ? "Liste temizlendi. Canlı senkron açık: form yanıtları birazdan yeniden yüklenecek." : "Liste temizlendi.");
+    if (syncUrl()) syncNow(true);
   });
 
   els.soundBtn.addEventListener("click", () => { state.sound = !state.sound; save(); render(); });
@@ -596,6 +713,7 @@
       e.preventDefault(); spin();
     } else if (e.key === "f" || e.key === "F") toggleFs();
     else if (e.key === "p" || e.key === "P") openPanel(els.panel.hidden);
+    else if (e.key === "q" || e.key === "Q") toggleQr();
   });
 
   /* ---------------- Başlat ---------------- */
@@ -605,10 +723,12 @@
   window.addEventListener("resize", sizeCanvas);
   new ResizeObserver(sizeCanvas).observe(els.wheel);
   render();
+  renderQR();
+  restartSync();
   sizeCanvas();
   document.fonts?.ready.then(drawWheel);
-  if (!state.names.length) openPanel(true);
+  if (!state.names.length && !syncUrl()) openPanel(true);
 
   // test/hata ayıklama için
-  window.__cekilis = { state, indexAtPointer, addNames };
+  window.__cekilis = { state, indexAtPointer, addNames, syncNow, get sync() { return sync; } };
 })();

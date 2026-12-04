@@ -62,7 +62,7 @@ button { font: inherit; cursor: pointer; }
 .band-track span { padding-right: .28em; }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
-.intro { position: relative; z-index: 2; padding-top: 6vh; margin-bottom: 14vh; }
+.intro { position: relative; z-index: 2; padding-top: 10vh; margin-bottom: 4vh; }
 .kicker {
   font-family: var(--f-mono);
   color: var(--mint);
@@ -73,7 +73,7 @@ button { font: inherit; cursor: pointer; }
 h1 {
   font-family: var(--f-head);
   font-weight: 800;
-  font-size: clamp(40px, 9.2vh, 120px);
+  font-size: clamp(36px, 8vh, 110px);
   line-height: .98;
   margin: 0 0 2.4vh;
   display: flex;
@@ -82,7 +82,7 @@ h1 {
 }
 h1 .accent { color: var(--orange); }
 .lead { font-size: clamp(16px, 3vh, 34px); font-weight: 600; margin: 0 0 2.6vh; }
-.meta { display: flex; gap: 1vw; flex-wrap: wrap; margin-bottom: 4.5vh; }
+.meta { display: flex; gap: 1vw; flex-wrap: wrap; margin-bottom: 3.5vh; }
 .chip {
   font-family: var(--f-body);
   font-weight: 800;
@@ -335,3 +335,71 @@ kbd { font-family: var(--f-mono); background: #0B1322; border: 1px solid #33415C
 }
 .edit-link { font-family: var(--f-mono); font-size: clamp(11px, 1.6vh, 16px); color: var(--muted); margin-top: .6vh; }
 .edit-link:hover { color: var(--orange); }
+
+/* ---------- QR kartı, canlı gösterge ---------- */
+.action-row { display: flex; align-items: flex-end; gap: 2vw; }
+.actions { display: flex; flex-direction: column; align-items: flex-start; }
+.qr-card {
+  margin: 0;
+  width: clamp(130px, min(23vh, 14vw), 280px);
+  background: var(--card);
+  color: var(--navy);
+  border-radius: 1.6vh;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(0,0,0,.45);
+  flex: none;
+}
+.qr-card header {
+  background: var(--mint);
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1vh 1.4vh;
+  font-family: var(--f-mono); font-weight: 700; letter-spacing: .3em;
+  font-size: clamp(11px, 1.6vh, 18px);
+}
+.qr-card header i { width: 4.5vh; height: 1vh; background: var(--navy); border-radius: 1vh; opacity: .85; }
+.qr-body { padding: 1.2vh 1.2vh .4vh; }
+.qr svg { width: 100%; height: auto; display: block; border-radius: .6vh; }
+.qr-card figcaption {
+  text-align: center;
+  font-family: var(--f-body); font-weight: 800;
+  font-size: clamp(11px, 1.7vh, 19px);
+  line-height: 1.2;
+  padding: .6vh 1vh 1.2vh;
+}
+
+.chip-live {
+  display: inline-flex; align-items: center; gap: .45em;
+  font-family: var(--f-mono); font-weight: 700; letter-spacing: .14em;
+  font-size: clamp(11px, 1.8vh, 20px);
+  color: var(--mint);
+  border: 2px solid rgba(79,224,192,.5);
+}
+.chip-live i { width: .6em; height: .6em; border-radius: 50%; background: var(--mint); animation: pulse 1.6s ease-in-out infinite; }
+.chip-live.bad { color: #FF8D8D; border-color: rgba(255,141,141,.5); }
+.chip-live.bad i { background: #FF8D8D; animation: none; }
+@keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+.chip-outline.bump { animation: bump .6s ease-out; }
+@keyframes bump { 30% { transform: scale(1.12); border-color: var(--mint); } }
+
+.toast {
+  position: absolute; z-index: 6;
+  right: 3vw; top: 11vh;
+  background: var(--mint); color: var(--navy);
+  font-family: var(--f-body); font-weight: 800;
+  font-size: clamp(13px, 2.2vh, 24px);
+  padding: .5em 1em; border-radius: .5em;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4);
+}
+.toast.show { animation: toastIn .4s cubic-bezier(.2,1.4,.4,1); }
+@keyframes toastIn { from { transform: translateY(-12px); opacity: 0; } }
+
+.live-set { border: 1px solid #2A3854; border-radius: 12px; padding: 10px 12px; }
+.live-set summary { cursor: pointer; font-weight: 700; }
+.live-set[open] { display: flex; flex-direction: column; gap: 8px; }
+.check { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-left: auto; }
+
+/* 4:3 / 5:4 projektörler: buton ve QR sol sütuna sığsın, çarkın altına girmesin */
+@media (max-aspect-ratio: 16/10) and (min-aspect-ratio: 1/1) {
+  .spin-btn { font-size: min(4.6vh, 3.4vw); padding: .45em .9em; }
+  .lead { font-size: min(3vh, 2.4vw); }
+}
