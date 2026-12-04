@@ -107,14 +107,99 @@
 
   let csv = null; // { header, body }
 
+  /* ---------------- XLSX (Excel) ---------------- */
+  async function unzip(buf, want) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("zip okunamadı");
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const out = {};
+    const dec = new TextDecoder();
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + xlen + clen;
+      if (!want(name)) continue;
+      const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      const data = u8.subarray(start, start + csize);
+      let bytes;
+      if (method === 0) bytes = data;
+      else if (method === 8) {
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else continue;
+      out[name] = dec.decode(bytes);
+    }
+    return out;
+  }
+
+  const colIndex = (ref) => {
+    const m = /^([A-Z]+)/.exec(ref || ""); if (!m) return -1;
+    let n = 0; for (const ch of m[1]) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  };
+
+  async function parseXLSX(buf) {
+    const files = await unzip(buf, (n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+    const sheets = Object.keys(files).filter((n) => n.startsWith("xl/worksheets/"))
+      .sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
+    if (!sheets.length) throw new Error("çalışma sayfası yok");
+    const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+    const textOf = (el) => Array.from(el.getElementsByTagNameNS("*", "t")).map((t) => t.textContent).join("");
+    const shared = files["xl/sharedStrings.xml"]
+      ? Array.from(xml(files["xl/sharedStrings.xml"]).getElementsByTagNameNS("*", "si")).map(textOf) : [];
+    const doc = xml(files[sheets[0]]);
+    const rows = [];
+    for (const r of doc.getElementsByTagNameNS("*", "row")) {
+      const row = [];
+      let next = 0;
+      for (const c of r.getElementsByTagNameNS("*", "c")) {
+        let ci = colIndex(c.getAttribute("r")); if (ci < 0) ci = next;
+        next = ci + 1;
+        const t = c.getAttribute("t");
+        const v = c.getElementsByTagNameNS("*", "v")[0];
+        let val = "";
+        if (t === "s") val = v ? (shared[parseInt(v.textContent, 10)] ?? "") : "";
+        else if (t === "inlineStr") val = textOf(c);
+        else val = v ? v.textContent : "";
+        row[ci] = val;
+      }
+      for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = "";
+      rows.push(row);
+    }
+    return rows.filter((r) => r.some((x) => clean(x) !== ""));
+  }
+
   async function readFile(file) {
     const buf = await file.arrayBuffer();
-    let text = new TextDecoder("utf-8").decode(buf);
-    if (text.includes("�")) {
-      try { text = new TextDecoder("windows-1254").decode(buf); } catch (_) {}
+    const head = new Uint8Array(buf.slice(0, 4));
+    let rows;
+    if (head[0] === 0x50 && head[1] === 0x4B) {           // "PK": xlsx (zip)
+      try { rows = await parseXLSX(buf); }
+      catch (e) { setStatus("Excel dosyası okunamadı (" + e.message + "). Formdan CSV olarak indirmeyi deneyin.", true); return; }
+    } else if (head[0] === 0xD0 && head[1] === 0xCF) {
+      setStatus("Eski .xls biçimi desteklenmiyor. Dosyayı .xlsx ya da .csv olarak kaydedin.", true); return;
+    } else {
+      let text;
+      if ((head[0] === 0xFF && head[1] === 0xFE) || (head[0] === 0xFE && head[1] === 0xFF)) {
+        text = new TextDecoder(head[0] === 0xFF ? "utf-16le" : "utf-16be").decode(buf);
+      } else {
+        text = new TextDecoder("utf-8").decode(buf);
+        if (text.includes("�")) {
+          try { text = new TextDecoder("windows-1254").decode(buf); } catch (_) {}
+        }
+      }
+      rows = parseCSV(text);
     }
-    const rows = parseCSV(text);
-    if (rows.length < 1) { setStatus("CSV boş görünüyor.", true); return; }
+    if (rows.length < 1) { setStatus("Dosya boş görünüyor.", true); return; }
     const header = rows[0], body = rows.slice(1);
     csv = { header, body };
 
