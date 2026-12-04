@@ -277,6 +277,7 @@
     els.count2.textContent = n;
     els.spinBtn.disabled = n === 0 || spinning;
     els.emptyMsg.hidden = n > 0;
+    document.querySelector(".hub").hidden = n === 0;
     els.lastWinner.textContent = state.lastWinner ? `Son kazanan: ${state.lastWinner}` : "";
     els.soundBtn.textContent = state.sound ? "♪ Ses: açık" : "♪ Ses: kapalı";
     renderList();
