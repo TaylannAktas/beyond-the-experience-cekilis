@@ -531,6 +531,7 @@
 
   els.panelBtn.addEventListener("click", () => openPanel(els.panel.hidden));
   els.panelClose.addEventListener("click", () => openPanel(false));
+  $("editBtn").addEventListener("click", () => openPanel(true));
   els.spinBtn.addEventListener("click", spin);
   els.closeWinner.addEventListener("click", closeWinner);
   els.redraw.addEventListener("click", redraw);
