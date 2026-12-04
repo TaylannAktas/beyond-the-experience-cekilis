@@ -467,6 +467,7 @@
 
   function showWinner(name) {
     els.winnerName.textContent = name;
+    els.winnerName.classList.toggle("long", name.length > 22);
     els.winner.hidden = false;
     fanfare();
     startConfetti();
