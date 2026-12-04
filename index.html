@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sürpriz Çekiliş · Beyond the Experience · IEEE Atılım CS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='26' width='48' height='32' rx='4' fill='%23B9A2FF'/%3E%3Crect x='4' y='18' width='56' height='12' rx='3' fill='%23CDBBFF'/%3E%3Crect x='28' y='18' width='8' height='40' fill='%23FF7A1A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="stage">
+  <!-- Boyun askısı bandı -->
+  <div class="band" aria-hidden="true">
+    <div class="band-track"><span id="bandText"></span><span id="bandText2"></span></div>
+  </div>
+
+  <section class="intro">
+    <p class="kicker">IEEE ATILIM CS SUNAR</p>
+    <h1><span>SÜRPRİZ</span><span class="accent">ÇEKİLİŞ</span></h1>
+    <p class="lead">Beyond the Experience katılımcıları arasında</p>
+    <div class="meta">
+      <span class="chip chip-orange">4 Aralık Cuma</span>
+      <span class="chip chip-outline"><b id="count">0</b>&nbsp;katılımcı</span>
+    </div>
+    <button id="spinBtn" class="spin-btn" type="button">ÇEVİR</button>
+    <p class="hint" id="hint">Boşluk tuşu ile de çevirebilirsiniz</p>
+  </section>
+
+  <section class="wheel-wrap">
+    <div class="lanyard" aria-hidden="true">
+      <svg viewBox="0 0 200 120" class="straps"><path d="M10 0 L92 78 M190 0 L108 78" /></svg>
+      <div class="clip"><div class="clip-top"></div><div class="clip-stem"></div><div class="pointer" id="pointer"></div></div>
+    </div>
+    <div class="wheel-box">
+      <canvas id="wheel"></canvas>
+      <div class="hub" aria-hidden="true">
+        <svg viewBox="0 0 64 64" class="gift"><use href="#giftIcon"/></svg>
+      </div>
+      <div class="empty" id="emptyMsg">Önce katılımcı ekleyin<br><small>P tuşu · hazırlık paneli</small></div>
+    </div>
+    <div class="ticker" id="ticker">&nbsp;</div>
+  </section>
+
+  <svg class="skyline" id="skyline" aria-hidden="true" viewBox="0 0 1920 260" preserveAspectRatio="xMidYMax slice"></svg>
+  <img class="logo" src="assets/logo-cs-beyaz.png" alt="IEEE · Atılım University IEEE Student Branch · IEEE Computer Society">
+
+  <div class="corner">
+    <button id="soundBtn" class="icon-btn" type="button" title="Ses aç/kapat">♪ Ses: açık</button>
+    <button id="fsBtn" class="icon-btn" type="button" title="Tam ekran (F)">⛶ Tam ekran</button>
+    <button id="panelBtn" class="icon-btn" type="button" title="Hazırlık paneli (P)">☰ Katılımcılar</button>
+  </div>
+</main>
+
+<!-- Kazanan ekranı -->
+<div class="winner" id="winner" hidden>
+  <canvas id="confetti"></canvas>
+  <div class="winner-inner">
+    <div class="w-lanyard" aria-hidden="true">
+      <svg viewBox="0 0 200 120" preserveAspectRatio="none" class="straps lila"><path vector-effect="non-scaling-stroke" d="M0 0 L92 120 M200 0 L108 120" /></svg>
+      <div class="clip"><div class="clip-top"></div><div class="clip-stem"></div></div>
+    </div>
+    <article class="badge">
+      <header><span>ÇEKİLİŞ</span><i></i></header>
+      <div class="badge-body">
+        <svg viewBox="0 0 64 64" class="gift big"><use href="#giftIcon"/></svg>
+        <p class="w-label">KAZANAN</p>
+        <p class="w-name" id="winnerName"></p>
+      </div>
+      <footer>BEYOND THE EXPERIENCE</footer>
+    </article>
+    <div class="w-actions">
+      <button id="closeWinner" class="btn" type="button">Kapat</button>
+      <button id="redraw" class="btn btn-ghost" type="button">Salonda yok, yeniden çek</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hazırlık paneli -->
+<aside class="panel" id="panel" aria-label="Katılımcılar" hidden>
+  <div class="panel-head">
+    <h2>Katılımcılar</h2>
+    <button id="panelClose" class="icon-btn" type="button">Kapat ✕</button>
+  </div>
+
+  <label class="drop" id="drop">
+    <input type="file" id="fileInput" accept=".csv,text/csv,text/plain" hidden>
+    <b>CSV dosyasını buraya sürükleyin</b>
+    <span>ya da tıklayıp seçin · Google Forms › Yanıtlar › ⋮ › Yanıtları indir (.csv)</span>
+  </label>
+
+  <div class="csv-map" id="csvMap" hidden>
+    <p class="small" id="csvInfo"></p>
+    <label class="field">İsim sütunu
+      <select id="colSelect"></select>
+    </label>
+    <p class="preview" id="csvPreview"></p>
+    <div class="row">
+      <button id="csvAdd" class="btn" type="button">Listeye ekle</button>
+      <button id="csvCancel" class="btn btn-ghost" type="button">Vazgeç</button>
+    </div>
+  </div>
+
+  <form class="manual" id="manualForm" autocomplete="off">
+    <input id="manualInput" type="text" placeholder="Ad Soyad yazıp Enter'a basın">
+    <button class="btn" type="submit">Ekle</button>
+  </form>
+
+  <p class="status" id="status" role="status"></p>
+
+  <div class="list-head">
+    <span><b id="count2">0</b> kişi</span>
+    <button id="clearBtn" class="link-btn" type="button">Listeyi temizle</button>
+  </div>
+  <ol class="list" id="list"></ol>
+
+  <p class="small muted">Liste yalnızca bu tarayıcıda saklanır, internete gönderilmez. Kısayollar: <kbd>Boşluk</kbd> çevir · <kbd>F</kbd> tam ekran · <kbd>P</kbd> panel · <kbd>Esc</kbd> kapat</p>
+  <p class="small muted" id="lastWinner"></p>
+</aside>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="giftIcon" viewBox="0 0 64 64">
+    <rect x="8" y="26" width="48" height="32" rx="4" fill="#B9A2FF"/>
+    <rect x="4" y="18" width="56" height="12" rx="3" fill="#CDBBFF"/>
+    <rect x="28" y="18" width="8" height="40" fill="#FF7A1A"/>
+    <path d="M32 18c-4-10-16-12-16-4 0 4 8 4 16 4zm0 0c4-10 16-12 16-4 0 4-8 4-16 4z" fill="none" stroke="#FF7A1A" stroke-width="4" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
